@@ -94,23 +94,23 @@ public:
 
   /// @brief Explicitly duplicates the stored secret when a second owned copy is intentionally required.
   /// @return A new SecretBytes containing a copy of the current bytes.
-  [[nodiscard]] SecretBytes Clone() const;
+  SecretBytes Clone() const;
 
   /// @brief Borrows the stored bytes as a read-only span without copying.
   /// @return Span valid while this SecretBytes instance remains alive and unmodified.
-  [[nodiscard]] std::span<const std::byte> AsBytes() const noexcept;
+  std::span<const std::byte> AsBytes() const noexcept;
 
   /// @brief Borrows the stored bytes as a UTF-8 string view without allocating a std::string copy.
   /// @return String view valid while this SecretBytes instance remains alive and unmodified.
-  [[nodiscard]] std::string_view AsUtf8View() const noexcept;
+  std::string_view AsUtf8View() const noexcept;
 
   /// @brief Returns the number of stored bytes.
   /// @return Byte count of the secret payload.
-  [[nodiscard]] std::size_t Size() const noexcept;
+  std::size_t Size() const noexcept;
 
   /// @brief Reports whether the buffer contains zero bytes.
   /// @return True if empty; false otherwise.
-  [[nodiscard]] bool Empty() const noexcept;
+  bool Empty() const noexcept;
 
   /// @brief Securely overwrites the stored bytes with zeros and releases the buffer.
   void Clear() noexcept;
@@ -431,7 +431,7 @@ public:
   /// UTF-8 without null characters).
   /// @param scope Logical partition identifier (for example "auth" or "agentkit"), or empty for the default scope.
   /// @return A lightweight SecureStorage handle referencing the same underlying service with the requested scope.
-  [[nodiscard]] SecureStorage WithScope(std::string scope) const;
+  SecureStorage WithScope(std::string scope) const;
 
   /// @brief Stores or replaces a secret under `key` in the current scope.
   ///
@@ -585,6 +585,6 @@ void InstallWithOptions(ApplicationContext& context, InstallOptions options);
 /// };
 /// @endcode
 /// @see Install(), InstallWithOptions()
-[[nodiscard]] ApplicationHook MakeInstallHook(InstallOptions options);
+ApplicationHook MakeInstallHook(InstallOptions options);
 
 } // namespace huxerui::securestorage
