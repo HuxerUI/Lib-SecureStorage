@@ -37,10 +37,4 @@ export namespace huxerui::securestorage {
     using huxerui::securestorage::Install;
     using huxerui::securestorage::InstallWithOptions;
     using huxerui::securestorage::MakeInstallHook;
-    using huxerui::securestorage::InMemoryTestOptions;
-    using huxerui::securestorage::InMemoryTestHandle;
-    using huxerui::securestorage::InMemoryTestFixture;
-    using huxerui::securestorage::CreateInMemoryForTesting;
-    using huxerui::securestorage::InstallInMemoryForTesting;
-    using huxerui::securestorage::MakeInMemoryTestHook;
 }

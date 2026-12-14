@@ -1,44 +1,51 @@
 # Lib-SecureStorage
 
-Cross-platform secure credential storage and local biometric authentication for [HuxerUI](https://github.com/HuxerUI/HuxerUI).
+Lib-SecureStorage is a C++20 secure credential storage and local biometric authentication library for
+[HuxerUI](https://github.com/HuxerUI/HuxerUI) applications. `SecureStorage` stores small, high-value secrets (OAuth
+tokens, API keys, refresh tokens, and encryption master keys up to 64 KiB) in operating-system protected vaults with
+logical scope isolation and zero-on-destroy `SecretBytes`. `Biometrics` provides local user-presence verification
+through Touch ID, Face ID, Windows Hello, and Android `BiometricPrompt`. Applications link `HuxerUI::SecureStorage`
+and use the `huxerui::securestorage` namespace.
 
-`HuxerUI::SecureStorage` provides two decoupled application services installed by a single hook (`huxerui::securestorage::Install`):
+## Integration
 
-- **`SecureStorage`**: OS-backed storage for small, high-value secrets (OAuth tokens, API keys, refresh tokens, encryption master keys up to 64 KiB) with logical scope isolation (`WithScope`) and zero-on-destroy `SecretBytes`.
-- **`Biometrics`**: Local user-presence verification (Touch ID, Face ID, Windows Hello, Android `BiometricPrompt`) and hardware-bound biometric access control for stored credentials.
+Use CMake 3.20 or later and load the HuxerUI SDK with `find_package(HuxerUI CONFIG REQUIRED)`. Add **one** of the
+following calls after creating your application's CMake target.
 
-## Boundaries & Security Model
+### Git tag
 
-- **Not a general database**: Use [`Lib-SQLite`](https://github.com/HuxerUI/Lib-SQLite) for structured or large datasets. If you need encrypted large data, store a 32-byte master key in `Lib-SecureStorage` and encrypt application payloads with envelope encryption.
-- **No silent policy downgrade**: If a platform or device cannot enforce a requested `Accessibility` or `UserVerification` policy, `WriteAsync` fails explicitly (`ErrorCode::Unsupported`, `ErrorCode::NotConfigured`, or a biometric availability error) instead of storing an unprotected entry.
-- **Fail-closed on Web & headless Linux**: Web browsers have no OS-backed secret storage. On Web (`EMSCRIPTEN`), both `SecureStorage` and `Biometrics` report `Unsupported` rather than silently falling back to plaintext `localStorage`/`IndexedDB`. On Linux without a running Freedesktop Secret Service daemon, operations fail with `ErrorCode::ServiceUnavailable`.
-- **Memory hygiene**: Secrets are passed and returned through move-only `SecretBytes`, which wipes its backing memory with a compiler-barrier zeroization (`SecureZeroMemory` / `memset_s` / volatile barrier) on destruction, move-assignment, and `Clear()`. Diagnostic error messages never echo secret values.
-
-## Installation
-
-### CMake
-
-Add `Lib-SecureStorage` to your project and link `HuxerUI::SecureStorage`:
+Set `LIB_SECURESTORAGE_TAG` to the plain name of an existing
+[Lib-SecureStorage Git tag](https://github.com/HuxerUI/Lib-SecureStorage/tags), such as `v0.1.0`.
 
 ```cmake
-add_subdirectory(Lib-SecureStorage)
-target_link_libraries(my_app PRIVATE HuxerUI::SecureStorage)
+huxerui_use_library(my_app
+    TARGET HuxerUI::SecureStorage
+    URL "https://github.com/HuxerUI/Lib-SecureStorage.git"
+    TAG "${LIB_SECURESTORAGE_TAG}"
+)
 ```
 
-Include `<huxerui/securestorage.h>`.
+### Git commit
 
-### mcpp (C++20/23 Modules)
+Set `LIB_SECURESTORAGE_COMMIT` to the full 40-character SHA of the Lib-SecureStorage revision you want to pin.
 
-Add `SecureStorage` as a dependency and import the module:
-
-```cpp
-import huxerui;
-import SecureStorage;
+```cmake
+huxerui_use_library(my_app
+    TARGET HuxerUI::SecureStorage
+    URL "https://github.com/HuxerUI/Lib-SecureStorage.git"
+    COMMIT "${LIB_SECURESTORAGE_COMMIT}"
+)
 ```
 
-## Quick Start
+Include `<huxerui/securestorage.h>` to use the [public API](include/huxerui/securestorage.h). Applications that depend
+on the mcpp `SecureStorage` package can use `import SecureStorage;`.
 
-Register `huxerui::securestorage::Install` (or `MakeInstallHook(options)` to customize `service_name` or Apple `keychain_access_group`) in `AppOptions::application_hooks`:
+## Quick start
+
+Register `huxerui::securestorage::Install` once in `AppOptions::application_hooks`, or use `MakeInstallHook()` to
+customize `InstallOptions::service_name` or Apple `keychain_access_group`. Obtain `SecureStorage` and `Biometrics`
+independently through `UseService()`, and run asynchronous calls inside a HuxerUI `TaskScope` on the application
+thread.
 
 ```cpp
 #include <huxerui/huxerui.h>
@@ -47,11 +54,10 @@ Register `huxerui::securestorage::Install` (or `MakeInstallHook(options)` to cus
 using namespace huxerui;
 namespace ss = huxerui::securestorage;
 
-Task<void> SaveAndReadToken(WindowHandle window) {
+Task<void> SaveAndReadTokenAsync(WindowHandle window) {
   auto storage = UseService<ss::SecureStorage>();
   auto auth_vault = storage->WithScope("auth");
 
-  // Store a secret (excluded from backups, accessible while device is unlocked)
   const auto written = co_await auth_vault.WriteAsync(
       "refresh_token",
       ss::SecretBytes::FromUtf8("rt_live_example"),
@@ -59,65 +65,93 @@ Task<void> SaveAndReadToken(WindowHandle window) {
        .verification = ss::UserVerification::None});
   if (!written.Succeeded()) co_return;
 
-  // Read returns std::optional<SecretBytes>; absence is not an error
   auto loaded = co_await auth_vault.ReadAsync("refresh_token");
   if (loaded.Succeeded() && loaded->has_value()) {
     std::string_view token = loaded.Value()->AsUtf8View();
     (void)token;
   }
 
-  // Standalone biometric verification anchored to the current window
   auto biometrics = UseService<ss::Biometrics>();
   const auto verified = co_await biometrics->AuthenticateAsync(
-      window, {.title = "Confirm Action", .reason = "Verify your identity to continue"});
+      window,
+      {.title = "Confirm Action", .reason = "Verify your identity to continue"});
   (void)verified;
 }
 
+View App() { return Text("SecureStorage"); }
+
 const Application application{
-    MyRootView,
+    App,
     {.application_hooks = {ss::Install}},
 };
 ```
 
-## Platform Support Matrix
+## Security model and policies
 
-iOS and macOS are implemented completely independently (`platform/ios/src/securestorage_ios.mm` and `platform/macos/src/securestorage_macos.mm`).
+- **Small secrets only**: Use [`Lib-SQLite`](https://github.com/HuxerUI/Lib-SQLite) for structured or bulk application
+  data. For encrypted local databases or large files, store a master key in `Lib-SecureStorage` and apply envelope
+  encryption in application code. The portable payload limit is 64 KiB (`kMaxValueBytes`).
+- **Strict policy enforcement**: `Accessibility` (`WhenUnlockedThisDeviceOnly`, `AfterFirstUnlockThisDeviceOnly`,
+  `WhenPasscodeSetThisDeviceOnly`) and `UserVerification` (`None`, `BiometryOrDeviceCredential`, `BiometryOnly`,
+  `BiometryCurrentSet`) never silently downgrade. Call `QueryCapabilitiesAsync()` before requesting platform-dependent
+  policies.
+- **Fail-closed on Web and headless Linux**: Browsers do not expose OS-backed secret vaults. On Web (`EMSCRIPTEN`),
+  both `SecureStorage` and `Biometrics` report `Unsupported` instead of falling back to plaintext `localStorage` or
+  `IndexedDB`. On Linux without a running Secret Service daemon, operations fail with `ErrorCode::ServiceUnavailable`.
+- **Memory hygiene**: `SecretBytes` is move-only and overwrites its backing storage with a compiler-barrier wipe on
+  destruction, move-assignment, and `Clear()`. Diagnostic `SecureStorageError::message` strings never echo secrets.
+- **Absence vs. errors**: `ReadAsync()` returns a successful `std::nullopt` when a key is not stored, keeping missing
+  entries distinct from `StorageLocked`, `UserCanceled`, `KeyInvalidated`, and `DataCorrupted`.
 
-| Platform | Credential Storage Backend | Biometrics Backend | Binding Strength | Supported `Accessibility` | Supported `UserVerification` |
+## Platform support
+
+iOS and macOS are implemented independently (`platform/ios/src/securestorage_ios.mm` and
+`platform/macos/src/securestorage_macos.mm`).
+
+| Platform | Credential storage backend | Biometrics backend | Binding strength | Supported `Accessibility` | Supported `UserVerification` |
 | --- | --- | --- | --- | --- | --- |
-| **iOS** | Data Protection Keychain (`SecItem*`) | `LocalAuthentication` (Face ID / Touch ID) | `HardwareBacked` (Secure Enclave) | All 3 | All 4 |
-| **macOS** | Data Protection Keychain (signed) / Login Keychain (unsigned) | `LocalAuthentication` (Touch ID / Apple Watch / Password) | `HardwareBacked` (signed) / `None` (unsigned) | All 3 (signed) / `WhenUnlockedThisDeviceOnly` (unsigned) | All 4 (signed) / `None` (unsigned) |
-| **Android** (API 23+) | `AndroidKeyStore` (AES-256-GCM + RSA-OAEP DEK hybrid wrapping) in `getNoBackupFilesDir()` | `androidx.biometric.BiometricPrompt` + `CryptoObject` | `HardwareBacked` (TEE / StrongBox) | All 3 | All 4 (API 24+ for `BiometryCurrentSet`) |
-| **Windows** | DPAPI (`CryptProtectData`) per-application encrypted vault with policy-bound entropy | WinRT `UserConsentVerifier` (Windows Hello) | `ApplicationGated` | `WhenUnlockedThisDeviceOnly` | `None`, `BiometryOrDeviceCredential` |
-| **Linux** | Freedesktop Secret Service (`libsecret-1` / D-Bus) | Unsupported (v1) | `None` | `WhenUnlockedThisDeviceOnly` | `None` |
-| **Web** | Unsupported (fail-closed) | Unsupported (fail-closed) | `None` | None | None |
+| iOS | Data Protection Keychain (`SecItem*`) | `LocalAuthentication` (Face ID / Touch ID) | `HardwareBacked` | All 3 | All 4 |
+| macOS | Data Protection Keychain (signed) or Login Keychain (unsigned) | `LocalAuthentication` (Touch ID / Apple Watch / Password) | `HardwareBacked` (signed) / `None` (unsigned) | All 3 (signed) / `WhenUnlockedThisDeviceOnly` (unsigned) | All 4 (signed) / `None` (unsigned) |
+| Android (API 23+) | `AndroidKeyStore` (AES-256-GCM + RSA-OAEP DEK hybrid wrapping) under `getNoBackupFilesDir()` | `androidx.biometric.BiometricPrompt` + `CryptoObject` | `HardwareBacked` | All 3 | All 4 (API 24+ for `BiometryCurrentSet`) |
+| Windows | DPAPI (`CryptProtectData`) per-application encrypted vault with policy-bound entropy | WinRT `UserConsentVerifier` (Windows Hello) | `ApplicationGated` | `WhenUnlockedThisDeviceOnly` | `None`, `BiometryOrDeviceCredential` |
+| Linux | Freedesktop Secret Service (`libsecret-1` / D-Bus) | `Unsupported` | `None` | `WhenUnlockedThisDeviceOnly` | `None` |
+| Web | `Unsupported` (fail-closed) | `Unsupported` (fail-closed) | `None` | None | None |
 
-### Platform Configuration Notes
+### Platform requirements
 
-- **iOS**: Declare `NSFaceIDUsageDescription` in `Info.plist` when using Face ID. Note that iOS Keychain entries persist across app uninstall by default.
-- **macOS**: Using `UserVerification != None` or non-default `Accessibility` requires code signing with a Data Protection Keychain entitlement (`keychain-access-groups`); unsigned local builds automatically use the login Keychain for `UserVerification::None` and return `ErrorCode::NotConfigured` for biometric-bound writes.
-- **Android**: The library AAR declares `android.permission.USE_BIOMETRIC` and depends on `androidx.biometric:biometric:1.1.0`. Interactive `BiometricPrompt` operations require the HuxerUI host Activity to extend `FragmentActivity`.
-- **Linux**: Requires `libsecret-1` development headers (`libsecret-1-dev` / `libsecret-devel`) at build time and a running Secret Service provider (`gnome-keyring` / `kwallet`) at runtime.
+- **iOS**: Declare `NSFaceIDUsageDescription` in `Info.plist` when using Face ID. Keychain items persist across app
+  uninstall by default on iOS.
+- **macOS**: Using `UserVerification != None` or non-default `Accessibility` requires code signing with a Data
+  Protection Keychain entitlement (`keychain-access-groups`). Unsigned local builds use the login Keychain for
+  `UserVerification::None` and return `ErrorCode::NotConfigured` for biometric-bound writes.
+- **Android**: The library AAR declares `android.permission.USE_BIOMETRIC` and depends on
+  `androidx.biometric:biometric:1.1.0`. Interactive `BiometricPrompt` operations require the host Activity to extend
+  `FragmentActivity`.
+- **Linux**: Requires `libsecret-1` development files at build time (`pkg-config`) and a running Secret Service
+  provider (such as GNOME Keyring or KWallet) at runtime.
 
-## Unit Testing Support
+## Preview
 
-Use `CreateInMemoryForTesting()` or `MakeInMemoryTestHook()` to test credential flows, scope isolation, `StorageLocked`, `BiometryCurrentSet` enrollment invalidation, passcode removal, and simulated biometric outcomes without touching real OS keychains:
+The [preview application](examples/preview/src/app.cpp) queries storage and biometric capabilities, reads and writes a
+scoped demo token, and launches interactive authentication. Run it from a library checkout:
 
-```cpp
-const Application app{
-    MyView,
-    {.application_hooks = {huxerui::securestorage::MakeInMemoryTestHook()}},
-};
+```sh
+cd examples/preview
+huxerui run windows
 ```
 
-Build and run the library test suite on desktop with:
+### Automated tests
 
-```bash
-cmake -S . -B build -DHUXERUI_SECURESTORAGE_BUILD_TESTS=ON
-cmake --build build --target securestorage_tests
-ctest --test-dir build --output-on-failure
+Build and run the test suite from the library root with the installed SDK:
+
+```sh
+cmake -S . -B build/tests -G Ninja \
+    -DHUXERUI_SECURESTORAGE_BUILD_TESTS=ON \
+    -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/tests --target securestorage_tests
+ctest --test-dir build/tests --output-on-failure
 ```
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+[MIT](LICENSE)

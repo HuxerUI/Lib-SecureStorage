@@ -353,9 +353,7 @@ SecureStorageResult<void> SaveVaultFileAtomic(const std::filesystem::path& path,
   return SecureStorageResult<void>::Success();
 }
 
-// ============================================================================
-// Windows Hello (WinRT UserConsentVerifier ABI)
-// ============================================================================
+// Windows Hello authentication via the WinRT UserConsentVerifier ABI.
 
 #if defined(HUXERUI_SECURESTORAGE_WINRT_HELLO)
 

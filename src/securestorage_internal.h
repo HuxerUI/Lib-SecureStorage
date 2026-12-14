@@ -34,7 +34,6 @@ SecureStorageResult<void> ValidateAuthPrompt(const AuthPrompt& prompt);
 SecureStorageResult<void> ValidateAuthPolicy(const AuthPolicy& policy);
 SecureStorageResult<void> ValidateInstallOptions(const InstallOptions& options);
 
-/// Helper to test whether a policy vector contains a specific value.
 template <class EnumT>
 bool SupportsPolicy(const std::vector<EnumT>& supported, EnumT value) noexcept {
   for (const auto item : supported) {
@@ -43,12 +42,10 @@ bool SupportsPolicy(const std::vector<EnumT>& supported, EnumT value) noexcept {
   return false;
 }
 
-/// Platform backend interface implemented once per target OS.
 class Backend {
 public:
   virtual ~Backend() = default;
 
-  /// Optional registration of PlatformModules during Install().
   virtual void Register(ApplicationContext&) {}
 
   virtual Task<SecureStorageResult<StorageCapabilities>> QueryStorageCapabilitiesAsync() = 0;
@@ -73,7 +70,6 @@ public:
                                                                    AuthPolicy policy) = 0;
 };
 
-/// Owns the active backend and serializes interactive authentication prompts.
 class Service final {
 public:
   explicit Service(std::shared_ptr<Backend> backend);
@@ -87,7 +83,6 @@ private:
   std::atomic_bool auth_in_flight_{false};
 };
 
-/// RAII guard for Service::TryBeginInteractiveAuth / EndInteractiveAuth.
 class InteractiveAuthGuard final {
 public:
   explicit InteractiveAuthGuard(std::shared_ptr<Service> service) noexcept : service_(std::move(service)) {}
@@ -109,7 +104,11 @@ private:
   std::shared_ptr<Service> service_;
 };
 
-/// Provided by the active platform translation unit under platform/<os>/src/.
+/// Internal friend bridge used by unit tests to install custom or in-memory backends without polluting the public API.
+struct Access final {
+  static void InstallBackend(ApplicationContext& context, std::shared_ptr<Backend> backend);
+};
+
 std::shared_ptr<Backend> CreatePlatformBackend(InstallOptions options);
 
 } // namespace huxerui::securestorage::detail

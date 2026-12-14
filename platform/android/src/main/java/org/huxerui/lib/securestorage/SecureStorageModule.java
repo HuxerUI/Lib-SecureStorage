@@ -187,9 +187,7 @@ public final class SecureStorageModule implements HuxerUIPlatformModule {
         // Nothing persistent retained per channel instance.
     }
 
-    // =========================================================================
-    // Capability Queries
-    // =========================================================================
+    // Capability queries.
 
     private void handleQueryStorageCapabilities(HuxerUIPlatformChannel.Result result) {
         try {
@@ -303,9 +301,7 @@ public final class SecureStorageModule implements HuxerUIPlatformModule {
         }
     }
 
-    // =========================================================================
-    // Storage Operations
-    // =========================================================================
+    // Storage operations.
 
     private void handleWrite(Map<String, PlatformPayload> fields, HuxerUIPlatformChannel.Result result) {
         String service = resolveService(fields.get("service").requireString());
@@ -612,9 +608,7 @@ public final class SecureStorageModule implements HuxerUIPlatformModule {
         result.complete(PlatformPayload.nullValue());
     }
 
-    // =========================================================================
-    // Standalone BiometricPrompt Authentication
-    // =========================================================================
+    // Standalone BiometricPrompt authentication.
 
     private HuxerUIPlatformChannel.Cancellation handleAuthenticate(Map<String, PlatformPayload> fields,
             HuxerUIPlatformChannel.Result result) {
@@ -711,9 +705,7 @@ public final class SecureStorageModule implements HuxerUIPlatformModule {
         return builder.build();
     }
 
-    // =========================================================================
-    // Android Keystore Key Management
-    // =========================================================================
+    // Android Keystore key management.
 
     private static String aesAlias(int accessibility) {
         return "huxerui.ss.v1.aes.acc" + accessibility;
@@ -790,9 +782,7 @@ public final class SecureStorageModule implements HuxerUIPlatformModule {
         return kpg.generateKeyPair().getPublic();
     }
 
-    // =========================================================================
-    // Vault File Persistence (getNoBackupFilesDir)
-    // =========================================================================
+    // Vault file persistence under getNoBackupFilesDir().
 
     private static final class StoredEntry {
         String key;
