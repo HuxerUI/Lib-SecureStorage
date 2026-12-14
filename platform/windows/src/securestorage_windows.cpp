@@ -404,7 +404,9 @@ HRESULT WaitWinRtOperation(ABI::Windows::Foundation::IAsyncOperation<ResultT>* o
     }
     if (status == AsyncStatus::Error) {
       HRESULT error_code = E_FAIL;
-      (void)info->get_ErrorCode(&error_code);
+      if (FAILED(info->get_ErrorCode(&error_code))) {
+        error_code = E_FAIL;
+      }
       return FAILED(error_code) ? error_code : E_FAIL;
     }
     Sleep(15);

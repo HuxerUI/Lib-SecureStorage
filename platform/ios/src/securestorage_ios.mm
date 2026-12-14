@@ -245,7 +245,7 @@ public:
         }
 
         if (options.overwrite) {
-          (void)SecItemDelete((__bridge CFDictionaryRef)base_query);
+          SecItemDelete((__bridge CFDictionaryRef)base_query);
         } else {
           NSMutableDictionary* check_query = [base_query mutableCopy];
           check_query[(__bridge id)kSecReturnAttributes] = @YES;

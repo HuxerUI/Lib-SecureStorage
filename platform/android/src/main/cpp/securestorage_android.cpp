@@ -57,7 +57,7 @@ Task<Reply> InvokeAndroid(PlatformChannel channel, std::string method, Payload a
             completion.Complete(Reply::Success(std::get<Payload>(std::move(result))));
           }
         });
-        return [channel, request] { (void)channel.Cancel(request); };
+        return [channel, request] { channel.Cancel(request); };
       });
 }
 

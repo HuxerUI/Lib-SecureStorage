@@ -63,7 +63,7 @@ View App() {
   Lifecycle([storage, biometrics, tasks, storage_summary, bio_summary, initialized]() mutable {
     if (!initialized.Get()) {
       initialized = true;
-      (void)tasks.Launch([storage, biometrics, storage_summary, bio_summary]() -> Task<void> {
+      tasks.Launch([storage, biometrics, storage_summary, bio_summary]() -> Task<void> {
         const auto sc = co_await storage->QueryCapabilitiesAsync();
         storage_summary = sc.Succeeded()
                               ? ("Storage: " + DescribeStorageAvailability(sc->availability) + " (max " +
@@ -85,7 +85,7 @@ View App() {
       Text(status),
       Row{
           Button("Write Demo Token").OnClick([storage, tasks, status] {
-            (void)tasks.Launch([storage, status]() -> Task<void> {
+            tasks.Launch([storage, status]() -> Task<void> {
               auto scoped = storage->WithScope("preview");
               const auto res =
                   co_await scoped.WriteAsync("demo_token", ss::SecretBytes::FromUtf8("huxerui-demo-secret-value"));
@@ -93,7 +93,7 @@ View App() {
             });
           }),
           Button("Read Demo Token").OnClick([storage, tasks, status] {
-            (void)tasks.Launch([storage, status]() -> Task<void> {
+            tasks.Launch([storage, status]() -> Task<void> {
               auto scoped = storage->WithScope("preview");
               const auto res = co_await scoped.ReadAsync("demo_token");
               if (!res.Succeeded()) {
@@ -106,7 +106,7 @@ View App() {
             });
           }),
           Button("Delete Demo Token").OnClick([storage, tasks, status] {
-            (void)tasks.Launch([storage, status]() -> Task<void> {
+            tasks.Launch([storage, status]() -> Task<void> {
               auto scoped = storage->WithScope("preview");
               const auto res = co_await scoped.DeleteAsync("demo_token");
               if (!res.Succeeded()) {
@@ -117,7 +117,7 @@ View App() {
             });
           }),
           Button("Authenticate").OnClick([biometrics, tasks, window, status] {
-            (void)tasks.Launch([biometrics, window, status]() -> Task<void> {
+            tasks.Launch([biometrics, window, status]() -> Task<void> {
               const auto res = co_await biometrics->AuthenticateAsync(
                   window, {.title = "SecureStorage Preview", .reason = "Verify your identity"});
               status = res.Succeeded() ? std::string("Authentication succeeded")

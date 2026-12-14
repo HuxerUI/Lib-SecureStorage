@@ -58,7 +58,7 @@ View TestRootView() {
     if (!started.Get()) {
       started = true;
       auto* ctx = g_active_test;
-      (void)tasks.Launch([window, ctx]() -> Task<void> {
+      tasks.Launch([window, ctx]() -> Task<void> {
         try {
           co_await ctx->body(window);
         } catch (const std::exception& ex) {

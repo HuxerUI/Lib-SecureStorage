@@ -393,7 +393,7 @@ public:
       } attrs_guard{attrs};
 
       GError* error = nullptr;
-      (void)secret_service_clear_sync(svc.Value().get(), GetSchema(), attrs, nullptr, &error);
+      secret_service_clear_sync(svc.Value().get(), GetSchema(), attrs, nullptr, &error);
       if (error) {
         const auto mapped = MapGError(error, "Could not clear secret scope");
         g_error_free(error);

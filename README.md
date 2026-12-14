@@ -54,7 +54,7 @@ thread.
 using namespace huxerui;
 namespace ss = huxerui::securestorage;
 
-Task<void> SaveAndReadTokenAsync(WindowHandle window) {
+Task<bool> SaveAndReadTokenAsync(WindowHandle window, State<std::string> status) {
   auto storage = UseService<ss::SecureStorage>();
   auto auth_vault = storage->WithScope("auth");
 
@@ -63,19 +63,25 @@ Task<void> SaveAndReadTokenAsync(WindowHandle window) {
       ss::SecretBytes::FromUtf8("rt_live_example"),
       {.accessibility = ss::Accessibility::WhenUnlockedThisDeviceOnly,
        .verification = ss::UserVerification::None});
-  if (!written.Succeeded()) co_return;
+  if (!written.Succeeded()) {
+    status = written.Error().message;
+    co_return false;
+  }
 
   auto loaded = co_await auth_vault.ReadAsync("refresh_token");
-  if (loaded.Succeeded() && loaded->has_value()) {
-    std::string_view token = loaded.Value()->AsUtf8View();
-    (void)token;
+  if (!loaded.Succeeded()) {
+    status = loaded.Error().message;
+    co_return false;
+  }
+  if (loaded->has_value()) {
+    status = "Loaded token (" + std::to_string(loaded.Value()->Size()) + " bytes)";
   }
 
   auto biometrics = UseService<ss::Biometrics>();
   const auto verified = co_await biometrics->AuthenticateAsync(
       window,
       {.title = "Confirm Action", .reason = "Verify your identity to continue"});
-  (void)verified;
+  co_return verified.Succeeded();
 }
 
 View App() { return Text("SecureStorage"); }

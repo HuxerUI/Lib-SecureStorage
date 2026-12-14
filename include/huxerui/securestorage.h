@@ -53,8 +53,7 @@ struct Access;
 /// using namespace huxerui::securestorage;
 ///
 /// SecretBytes secret = SecretBytes::FromUtf8("tok_live_example");
-/// std::string_view borrowed = secret.AsUtf8View();
-/// (void)borrowed;
+/// const bool has_prefix = secret.AsUtf8View().starts_with("tok_");
 /// secret.Clear();
 /// @endcode
 class SecretBytes final {

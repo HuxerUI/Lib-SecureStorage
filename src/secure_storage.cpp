@@ -37,7 +37,7 @@ void SecureZeroBuffer(void* data, std::size_t size) noexcept {
 #if defined(_WIN32)
   SecureZeroMemory(data, size);
 #elif defined(__APPLE__)
-  (void)memset_s(data, size, 0, size);
+  memset_s(data, size, 0, size);
 #else
   volatile unsigned char* ptr = static_cast<volatile unsigned char*>(data);
   for (std::size_t i = 0; i < size; ++i) {
