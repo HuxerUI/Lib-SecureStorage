@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SecureStorage Preview
+Exec=example_secure_storage
+Icon=example_secure_storage
+Categories=Utility;
+Terminal=false

@@ -1,0 +1,3 @@
+-keep class org.huxerui.lib.securestorage.SecureStorageModule { *; }
+-keep class org.huxerui.lib.securestorage.SecureStorageModule$AppFactory { *; }
+-keep class org.huxerui.lib.securestorage.SecureStorageModule$WindowFactory { *; }
