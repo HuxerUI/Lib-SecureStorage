@@ -9,7 +9,7 @@ name = "SecureStorage Preview"
 id   = "org.huxerui.lib.securestorage.preview"
 
 [dependencies]
-huxerui.huxerui = "0.7.0"
+huxerui.huxerui = "0.9.0"
 SecureStorage = { path = "../.." }
 
 # `app` is a program on the desktop and the Web and the application's shared library on Android.
