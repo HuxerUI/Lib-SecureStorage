@@ -5,7 +5,7 @@ module;
 #include <typeinfo>
 #include <huxerui/securestorage.h>
 
-export module SecureStorage;
+export module huxerui.securestorage;
 
 export import huxerui;
 

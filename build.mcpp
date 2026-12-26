@@ -47,7 +47,7 @@ bool configure_linux() {
 } // namespace
 
 int main() {
-    if (!huxerui::rules::configure({})) {
+    if (!huxerui::rules::configure()) {
         return 1;
     }
     const std::string_view os = mcpp::target_os();
